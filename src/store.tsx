@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 
 export interface User { id: number; name: string; email: string; role: "admin" | "agent" }
-export interface Settings { soins: string[]; praticiens: string[]; lost_reasons: string[]; relance_days: number }
+export interface Settings { soins: string[]; praticiens: string[]; lost_reasons: string[]; relance_days: number; quick_replies?: { title: string; text: string }[]; wa_connected?: boolean }
 export interface TeamMember { id: number; name: string; role: string }
 
 export interface AppCtx {
@@ -18,6 +18,7 @@ export interface AppCtx {
   newRdv: (prefill?: any) => void;
   editRdv: (rdv: any) => void;
   newCall: (prefill?: any) => void;
+  whatsapp: (lead: any) => void; // ouvre la conversation (CRM si branché, sinon WhatsApp)
 }
 
 export const Ctx = createContext<AppCtx>(null as any);

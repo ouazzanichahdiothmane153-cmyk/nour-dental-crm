@@ -254,10 +254,25 @@ route("DELETE", "/api/leads/:id", async ({ user, params }) => {
 route("POST", "/api/leads/:id/activities", async ({ req, user, params }) => {
   const id = Number(params.id);
   const b = await body(req);
-  const type = ["note", "call", "visit"].includes(b.type) ? b.type : "note";
-  if (!String(b.body || "").trim() && type === "note") throw new HttpError(400, "Note vide");
+  const type = ["note", "call", "visit", "whatsapp", "whatsapp_in"].includes(b.type) ? b.type : "note";
+  const msg = String(b.body || "").trim();
+  if (!msg && type === "note") throw new HttpError(400, "Note vide");
+  // Mode sans branchement : on garde la trace des échanges faits dans WhatsApp
+  if (type === "whatsapp" || type === "whatsapp_in") {
+    const out = type === "whatsapp";
+    const text = out ? (msg ? `WhatsApp envoyé : ${msg}` : "Conversation WhatsApp ouverte") : msg ? `Réponse du patient : ${msg}` : "Le patient a répondu sur WhatsApp";
+    await logActivity(id, user.id, type, text);
+    const preview = (msg || (out ? "Message envoyé" : "Le patient a répondu")).slice(0, 160);
+    if (out) {
+      await q("UPDATE leads SET last_outbound_at = now(), last_message_at = now(), last_message_preview = $2, updated_at = now() WHERE id = $1", [id, preview]);
+      await markResponded(id, user.id);
+    } else {
+      await q("UPDATE leads SET last_inbound_at = now(), last_message_at = now(), last_message_preview = $2, updated_at = now() WHERE id = $1", [id, preview]);
+    }
+    return json({ ok: true }, 201);
+  }
   const labels: Record<string, string> = { call: "Appel", visit: "Visite au cabinet" };
-  const text = type === "note" ? String(b.body).trim() : `${labels[type]}${b.outcome ? " · " + b.outcome : ""}${b.body ? " — " + String(b.body).trim() : ""}`;
+  const text = type === "note" ? msg : `${labels[type]}${b.outcome ? " · " + b.outcome : ""}${msg ? " — " + msg : ""}`;
   await logActivity(id, user.id, type, text);
   if (type === "call" && b.outcome !== "Pas de réponse") await markResponded(id, user.id);
   if (type === "call") await q("UPDATE leads SET last_outbound_at = now(), updated_at = now() WHERE id = $1", [id]);
@@ -521,6 +536,7 @@ route("GET", "/api/settings", async ({ user, url }) => {
     lost_reasons: await getSetting("lost_reasons", []),
     relance_days: await getSetting("relance_days", 2),
     quick_replies: await getSetting("quick_replies", []),
+    wa_connected: waReady(await waConfig()),
   };
   if (user.role !== "admin") return json(base);
   const wa = await waConfig();

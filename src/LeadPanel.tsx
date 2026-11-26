@@ -7,7 +7,7 @@ import { Avatar, Badge, useToast } from "./ui";
 import { LeadForm } from "./forms";
 import { STATUSES, SOURCES, TEMPS, RDV_STATUS, displayName, fmtPhone, fmtDate, relTime, telLink, toLocalInput, fromLocalInput } from "./lib";
 
-const TL_ICON: Record<string, any> = { note: StickyNote, call: PhoneCall, status: ArrowRightLeft, rdv: CalendarDays, system: Bot, assign: UserCheck, visit: UserCheck };
+const TL_ICON: Record<string, any> = { whatsapp: MessageCircle, whatsapp_in: MessageCircle, note: StickyNote, call: PhoneCall, status: ArrowRightLeft, rdv: CalendarDays, system: Bot, assign: UserCheck, visit: UserCheck };
 
 export function LeadPanel({ id, onClose, compact }: { id: number; onClose?: () => void; compact?: boolean }) {
   const app = useApp();
@@ -59,7 +59,7 @@ export function LeadPanel({ id, onClose, compact }: { id: number; onClose?: () =
         </div>
         <div className="row wrap" style={{ marginTop: 14 }}>
           {lead.phone && <a className="btn sm" href={telLink(lead.phone)} onClick={() => setTimeout(() => app.newCall({ lead }), 400)}><Phone size={14} /> Appeler</a>}
-          {lead.phone && !compact && <button className="btn sm" onClick={() => { onClose?.(); nav(`/messages/${lead.id}`); }}><MessageCircle size={14} /> WhatsApp</button>}
+          {lead.phone && !compact && <button className="btn sm" onClick={() => app.whatsapp(lead)}><MessageCircle size={14} /> WhatsApp</button>}
           <button className="btn sm" onClick={() => app.newRdv({ lead })}><CalendarPlus size={14} /> RDV</button>
           <button className="btn sm ghost" onClick={() => setEditing(true)}><Pencil size={14} /> Modifier</button>
         </div>

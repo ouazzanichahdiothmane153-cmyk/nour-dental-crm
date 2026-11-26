@@ -5,6 +5,8 @@ import { api, useApi } from "../api";
 import { useApp } from "../store";
 import { Avatar, Empty, Modal, StatusBadge, useToast } from "../ui";
 import { LeadPanel } from "../LeadPanel";
+import { WaComposer } from "../WaSend";
+import { ExternalLink, UserPlus } from "lucide-react";
 import { displayName, fmtPhone, shortTime, fmtHour, dayKey, fmtDate, telLink } from "../lib";
 
 function Ticks({ m }: { m: any }) {
@@ -219,7 +221,102 @@ function Chat({ lead, onBack, panel, setPanel }: { lead: any; onBack: () => void
   );
 }
 
+// Mode sans branchement : liste des leads + écriture via WhatsApp Web / l'appli
+function WaInbox() {
+  const app = useApp();
+  const nav = useNavigate();
+  const toast = useToast();
+  const { id } = useParams();
+  const [qv, setQ] = useState("");
+  const [add, setAdd] = useState({ name: "", phone: "" });
+  const [adding, setAdding] = useState(false);
+  const { data } = useApi<any>(`/api/leads?sort=activity&limit=300&q=${encodeURIComponent(qv)}&b=${app.bump}`);
+  const list: any[] = (data?.items || []).filter((l: any) => l.phone);
+  const selectedId = id ? Number(id) : null;
+  const { data: detail, reload } = useApi<any>(selectedId ? `/api/leads/${selectedId}?b=${app.bump}` : null);
+  const lead = detail?.lead;
+  const history = (detail?.activities || []).filter((a: any) => a.type === "whatsapp" || a.type === "whatsapp_in" || a.type === "call");
+
+  async function quickAdd(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      const l = await api("/api/leads", { body: { name: add.name, phone: add.phone, source: "whatsapp" } });
+      setAdd({ name: "", phone: "" }); setAdding(false);
+      toast("Contact ajouté");
+      app.refresh();
+      nav(`/messages/${l.id}`);
+    } catch (e: any) { toast(e.message, true); }
+  }
+
+  return (
+    <div className={`inbox ${lead ? "has-chat with-panel" : ""}`}>
+      <div className="conv-list card">
+        <div className="head">
+          <div className="row"><h1 style={{ margin: 0, fontSize: 22, flex: 1 }}>WhatsApp</h1>
+            <a className="btn sm" href="https://web.whatsapp.com" target="nour-whatsapp" rel="noreferrer"><ExternalLink size={14} /> WhatsApp Web</a>
+          </div>
+          <div className="search"><Search size={15} /><input className="input" placeholder="Nom ou numéro…" value={qv} onChange={(e) => setQ(e.target.value)} /></div>
+          {adding ? (
+            <form className="stack" style={{ gap: 8 }} onSubmit={quickAdd}>
+              <input className="input" placeholder="Numéro WhatsApp (06…, +33…)" value={add.phone} onChange={(e) => setAdd({ ...add, phone: e.target.value })} inputMode="tel" autoFocus />
+              <input className="input" placeholder="Nom (facultatif)" value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} dir="auto" />
+              <div className="row"><button className="btn gold sm" disabled={!add.phone}>Ajouter</button><button type="button" className="btn sm ghost" onClick={() => setAdding(false)}>Annuler</button></div>
+            </form>
+          ) : (
+            <button className="btn sm" onClick={() => setAdding(true)}><UserPlus size={14} /> Nouveau contact WhatsApp</button>
+          )}
+        </div>
+        <div className="conv-items">
+          {data && list.length === 0 && <Empty icon={<MessageCircle size={28} />} title={qv ? "Aucun résultat" : "Aucun contact"}>Quand quelqu'un écrit au cabinet sur WhatsApp, ajoutez-le ici avec son numéro.</Empty>}
+          {list.map((c) => (
+            <div key={c.id} className={`conv ${c.id === selectedId ? "on" : ""}`} onClick={() => nav(`/messages/${c.id}`)}>
+              <Avatar name={displayName(c)} seed={c.id} />
+              <div className="c-mid">
+                <div className="c-top"><b dir="auto">{displayName(c)}</b><span>{shortTime(c.last_message_at || c.updated_at)}</span></div>
+                <div className="c-prev" dir="auto">{c.last_message_preview || c.soin || fmtPhone(c.phone)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {lead ? (
+        <div className="chat card">
+          <div className="chat-head">
+            <button className="icon-btn show-m" onClick={() => nav("/messages")}><ArrowLeft size={16} /></button>
+            <Avatar name={displayName(lead)} seed={lead.id} />
+            <div className="grow" style={{ cursor: "pointer" }} onClick={() => app.openLead(lead.id)}><b dir="auto">{displayName(lead)}</b><span className="muted small">{fmtPhone(lead.phone)}</span></div>
+            <StatusBadge status={lead.status} />
+            <a className="icon-btn" href={telLink(lead.phone)} title="Appeler"><Phone size={15} /></a>
+          </div>
+          <div style={{ padding: 16, borderBottom: "1px solid var(--border)" }}>
+            <WaComposer lead={lead} onLogged={reload} />
+          </div>
+          <div className="chat-body" style={{ gap: 8 }}>
+            {history.length === 0 && <div className="empty">Aucun échange noté pour l'instant.</div>}
+            {[...history].reverse().map((a: any) => (
+              <div key={a.id} className={`bubble ${a.type === "whatsapp_in" ? "in" : "out"}`}>
+                <div className="b-by">{a.type === "whatsapp_in" ? "Patient" : a.type === "call" ? "Appel" : a.user_name}</div>
+                <div dir="auto">{a.body.replace(/^(WhatsApp envoyé|Réponse du patient) : /, "")}</div>
+                <div className="b-meta">{fmtDate(a.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="chat card hide-m"><Empty icon={<MessageCircle size={34} />} title="Choisissez un contact">Écrivez depuis le CRM : le message s'ouvre dans WhatsApp Web, prêt à envoyer, et reste dans l'historique du lead.</Empty></div>
+      )}
+      {lead && <div className="card side-panel" style={{ overflow: "hidden" }}><LeadPanel key={lead.id} id={lead.id} compact /></div>}
+    </div>
+  );
+}
+
 export function Messages() {
+  const app = useApp();
+  if (!app.settings.wa_connected) return <WaInbox />;
+  return <ConnectedMessages />;
+}
+
+function ConnectedMessages() {
   const app = useApp();
   const nav = useNavigate();
   const { id } = useParams();

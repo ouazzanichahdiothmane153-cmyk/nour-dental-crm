@@ -32,7 +32,7 @@ function LeadRow({ l, tag }: { l: any; tag?: React.ReactNode }) {
       <div className="hide-m">{tag}</div>
       <div className="acts" onClick={(e) => e.stopPropagation()}>
         {l.phone && <a className="icon-btn" href={telLink(l.phone)} title="Appeler" onClick={() => setTimeout(() => app.newCall({ lead: l }), 400)}><Phone size={15} /></a>}
-        {l.phone && <button className="icon-btn" title="WhatsApp" onClick={() => nav(`/messages/${l.id}`)}><MessageCircle size={15} /></button>}
+        {l.phone && <button className="icon-btn" title="WhatsApp" onClick={() => app.whatsapp(l)}><MessageCircle size={15} /></button>}
         <button className="icon-btn" title="Relancer demain" onClick={snooze}><Clock size={15} /></button>
       </div>
     </div>

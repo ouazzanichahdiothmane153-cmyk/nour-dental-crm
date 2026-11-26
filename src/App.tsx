@@ -6,6 +6,7 @@ import { Ctx, type User, type Settings, type TeamMember } from "./store";
 import { Avatar, Modal, ToastProvider, useToast } from "./ui";
 import { LeadForm, RdvForm, CallForm } from "./forms";
 import { LeadPanel } from "./LeadPanel";
+import { WaModal } from "./WaSend";
 import { Login, Setup } from "./pages/Auth";
 import { Today } from "./pages/Today";
 import { Messages } from "./pages/Messages";
@@ -63,6 +64,7 @@ function Shell({ user, setUser, theme, setTheme }: { user: User; setUser: (u: Us
   const [rdvModal, setRdvModal] = useState<any>(null);
   const [callModal, setCallModal] = useState<any>(null);
   const [pwd, setPwd] = useState(false);
+  const [waLead, setWaLead] = useState<any>(null);
 
   // nouveaux messages -> rafraîchit les pages
   const [lastMsg, setLastMsg] = useState(0);
@@ -99,13 +101,14 @@ function Shell({ user, setUser, theme, setTheme }: { user: User; setUser: (u: Us
     newRdv: (prefill?: any) => setRdvModal(prefill || {}),
     editRdv: (rdv: any) => setRdvModal(rdv),
     newCall: (prefill?: any) => setCallModal(prefill || {}),
+    whatsapp: (lead: any) => { if (settingsQ.data?.wa_connected) { setOpenLeadId(null); nav(`/messages/${lead.id}`); } else setWaLead(lead); },
   };
   const unread = pollQ.data?.unread || 0;
   const todayCount = pollQ.data?.nouveaux || 0;
 
   const links = [
     { to: "/", icon: Sun, label: "Aujourd'hui", pill: todayCount, end: true },
-    { to: "/messages", icon: MessageCircle, label: "Messages", pill: unread },
+    { to: "/messages", icon: MessageCircle, label: settingsQ.data.wa_connected ? "Messages" : "WhatsApp", pill: unread },
     { to: "/pipeline", icon: Columns3, label: "Pipeline" },
     { to: "/leads", icon: List, label: "Leads", count: leadsCount.data?.total },
     { to: "/planning", icon: CalendarDays, label: "Planning" },
@@ -187,6 +190,7 @@ function Shell({ user, setUser, theme, setTheme }: { user: User; setUser: (u: Us
           if (outcome === "RDV pris") api(`/api/leads/${id}`).then((r) => setRdvModal({ lead: r.lead }));
         }} />
       )}
+      {waLead && <WaModal lead={waLead} onClose={() => setWaLead(null)} />}
       {pwd && <PasswordModal onClose={() => setPwd(false)} onDone={() => { setPwd(false); toast("Mot de passe modifié"); }} />}
     </Ctx.Provider>
   );
