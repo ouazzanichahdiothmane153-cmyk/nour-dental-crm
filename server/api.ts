@@ -581,7 +581,14 @@ route("POST", "/api/settings/whatsapp/test", async ({ user }) => {
     : await fetch("https://waba-v2.360dialog.io/v1/configs/webhook", { headers: { "D360-API-KEY": c.api_key! } });
   const d: any = await r.json().catch(() => ({}));
   if (!r.ok) throw new HttpError(400, d?.error?.message || d?.meta?.developer_message || "Identifiants refusés");
-  return json({ ok: true, info: d });
+  // Meta : abonne l'application au compte WhatsApp pour recevoir les messages
+  let subscribed: string | null = null;
+  if (c.provider === "meta" && c.waba_id) {
+    const s = await fetch(`https://graph.facebook.com/v21.0/${c.waba_id}/subscribed_apps`, { method: "POST", headers: { authorization: `Bearer ${c.token}` } });
+    const sd: any = await s.json().catch(() => ({}));
+    subscribed = s.ok ? "ok" : sd?.error?.message || "échec";
+  }
+  return json({ ok: true, info: d, subscribed });
 });
 
 // Enregistre l'URL du webhook chez 360dialog

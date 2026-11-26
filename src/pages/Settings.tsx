@@ -107,7 +107,13 @@ function WhatsApp({ s, reload }: { s: any; reload: () => void }) {
   }
   async function test() {
     setBusy("test");
-    try { await save(); await api("/api/settings/whatsapp/test", { method: "POST" }); toast("Connexion WhatsApp OK"); }
+    try {
+      await save();
+      const r = await api("/api/settings/whatsapp/test", { method: "POST" });
+      const num = r.info?.display_phone_number ? ` (${r.info.display_phone_number}${r.info.verified_name ? " · " + r.info.verified_name : ""})` : "";
+      if (r.subscribed && r.subscribed !== "ok") toast(`Connexion OK${num}, mais abonnement aux messages refusé : ${r.subscribed}`, true);
+      else toast(`Connexion WhatsApp OK${num}${r.subscribed === "ok" ? " · réception des messages activée" : ""}`);
+    }
     catch (e: any) { toast(e.message, true); } finally { setBusy(""); }
   }
   async function registerHook() {
